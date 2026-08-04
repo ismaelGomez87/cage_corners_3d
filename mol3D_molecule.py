@@ -137,7 +137,10 @@ class Molecule3D:
         self._relevant_atoms = self._select_relevant_atoms(use_heavy_atoms_only)
         self.set_relevant_bonds()
 
-        print("Number of relevant bonds: ",  len(self.get_relevant_bond_indices()))
+        ###     Molecular radius
+        self._molecular_radius = None
+
+        # print("Number of relevant bonds: ",  len(self.get_relevant_bond_indices()))
 
         self.descriptors = MoleculeDescriptors(self)
 
@@ -205,13 +208,14 @@ class Molecule3D:
     ###
     def detect_corners(self, 
                        clustering_strategy="euclidean", 
-                       clustering_params=None, 
+                       clustering_params={}, 
                        recluster_distance_threshold_factor=0.2,
                        recluster_use='max', 
                        use_persistence = False, 
-                       persistence_params=None):
+                       persistence_params=None, 
+                       report_mode="full",
+                       apply_advanced_clustering=True):
         
-        clustering_params = clustering_params or {}
 
 
         ##      (1)     Compute minimum error ellipsoid and classify atoms as internal/external
@@ -244,14 +248,16 @@ class Molecule3D:
             )
 
         ##      (3)     Clustering
+
         collection = ClusterCollection.build(
             molecule=self,
             ellipsoid=ellipsoid,
             strategy=clustering_strategy,
+            report_mode=report_mode,
             **clustering_params
         )
         collection.debug_correction()   # inspect first
-        collection.run_correction()
+        collection.run_correction(apply_advanced=apply_advanced_clustering)
         collection.sync_atom_labels()
 
         print(collection.report)
@@ -330,32 +336,22 @@ class Molecule3D:
     
     def get_relevant_bond_indices(self):
         return self._relevant_bonds
-
-    # def get_relevant_bond_indices(self):
-    #     relevant_atoms = self.get_relevant_atoms()
-    #     relevant_set = set(relevant_atoms)
-
-    #     bonds = []
-    #     for bond in self.mol.GetBonds():
-    #         i = bond.GetBeginAtomIdx()
-    #         j = bond.GetEndAtomIdx()
-
-    #         ai = self.atoms[i]
-    #         aj = self.atoms[j]
-
-    #         if ai in relevant_set and aj in relevant_set:
-    #             bonds.append((ai.get_local_index(), aj.get_local_index()))
-
-    #     return bonds
     
-    # def get_bond_indices(self):
-    #     bonds = []
-    #     for bond in self.mol.GetBonds():
-    #         i = bond.GetBeginAtomIdx()
-    #         j = bond.GetEndAtomIdx()
-    #         bonds.append((i, j))
-    #     return bonds
-    
+    ###
+    def get_molecular_radius(self):
+        """
+        Maximum distance from the geometric centre (centroid of relevant
+        atom coordinates) to any relevant atom. Cached after first computation
+        since atom positions do not change during the analysis.
+        """
+        if self._molecular_radius is None:
+            coords          = self.get_relevant_atom_coords()
+            centroid        = coords.mean(axis=0)
+            distances       = np.linalg.norm(coords - centroid, axis=1)
+            self._molecular_radius = float(distances.max())
+        return self._molecular_radius
+
+
 
     
     #-------------------------------------------#

@@ -244,17 +244,74 @@ class ClusterCollection:
         self._adjacency   = defaultdict(set)
         self.report       = None
 
+        # Debug reporting parameters (set by build() or externally)
+        self._report_mode                     = "full"
+        self._clustering_strategy             = None
+        self._clustering_params               = None
+        self._clustering_defaults_applied     = {}
+
+    # @classmethod
+    # def build(cls, molecule, ellipsoid, strategy="euclidean", **kwargs):
+    #     """
+    #     Factory. Runs clustering strategy on external atoms and builds
+    #     the collection.
+    #     """
+    #     collection = cls(molecule, ellipsoid)
+
+    #     for i, j in molecule.get_relevant_bond_indices():
+    #         collection._adjacency[i].add(j)
+    #         collection._adjacency[j].add(i)
+
+    #     if strategy == "euclidean":
+    #         labels, atoms = collection._cluster_euclidean(**kwargs)
+    #     elif strategy == "spherical":
+    #         labels, atoms = collection._cluster_spherical(**kwargs)
+    #     else:
+    #         raise ValueError(f"Unknown clustering strategy: {strategy}")
+
+    #     clustered = defaultdict(list)
+    #     for atom, label in zip(atoms, labels):
+    #         if label == -1:
+    #             collection._noise_atoms.append(atom)
+    #         else:
+    #             clustered[label].append(atom)
+
+    #     collection._clusters = {
+    #         label: Cluster(cluster_id=label, atoms=atom_list)
+    #         for label, atom_list in clustered.items()
+    #     }
+    #     collection.report = CorrectionReport(
+    #         original_cluster_count=len(collection._clusters)
+    #     )
+    #     return collection
+
     @classmethod
-    def build(cls, molecule, ellipsoid, strategy="euclidean", **kwargs):
+    def build(cls, molecule, ellipsoid, strategy="euclidean", report_mode="full", **kwargs):
         """
-        Factory. Runs clustering strategy on external atoms and builds
-        the collection.
+        Factory. Runs clustering strategy on external atoms and builds the collection.
+
+        For euclidean clustering, if 'eps' is not provided (or is None),
+        a default is computed from the molecule's radius:
+            eps = clip(molecular_radius / 3, 2.0, 3.5)
         """
         collection = cls(molecule, ellipsoid)
+
+        collection._report_mode = report_mode       # TODO: Make it into the constructor through kwargs
 
         for i, j in molecule.get_relevant_bond_indices():
             collection._adjacency[i].add(j)
             collection._adjacency[j].add(i)
+
+        # Capture user-provided keys BEFORE resolving defaults
+        original_keys = set(kwargs.keys())
+        kwargs        = cls._resolve_default_params(molecule, strategy, kwargs)
+
+        # Track resolved parameters and which came from defaults
+        collection._clustering_strategy         = strategy
+        collection._clustering_params           = dict(kwargs)
+        collection._clustering_defaults_applied = {
+            k: v for k, v in kwargs.items() if k not in original_keys
+        }
 
         if strategy == "euclidean":
             labels, atoms = collection._cluster_euclidean(**kwargs)
@@ -278,6 +335,34 @@ class ClusterCollection:
             original_cluster_count=len(collection._clusters)
         )
         return collection
+
+
+    @staticmethod
+    def _resolve_default_params(molecule, strategy, params):
+        """
+        Fills in default clustering parameters where not explicitly provided.
+
+        For euclidean clustering:
+            eps         → clip(molecular_radius / 3, 2.0, 3.5) if not set
+            min_samples → 1 if not set
+
+        For spherical clustering:
+            eps_angle   → 0.20 if not set
+            min_samples → 1 if not set
+        """
+        params = dict(params)   # avoid mutating caller's dict
+
+        if strategy == "euclidean":
+            if params.get("eps") is None:
+                R = molecule.get_molecular_radius()
+                params["eps"] = float(np.clip(R / 3, 2.0, 3.5))
+            params.setdefault("min_samples", 1)
+
+        elif strategy == "spherical":
+            params.setdefault("eps_angle", 0.20)
+            params.setdefault("min_samples", 1)
+
+        return params
 
     # ── Clustering strategies (private) ───────────────────────────────────────
 
@@ -333,7 +418,7 @@ class ClusterCollection:
     #   TOP-LEVEL ORCHESTRATOR
     # ═══════════════════════════════════════════════════════════════════════════
 
-    def run_correction(self, max_iterations=5, dominance_tolerance=0.8,
+    def run_correction(self, apply_advanced=True, max_iterations=5, dominance_tolerance=0.8,
                     benefit_threshold=0.2, bfs_hop_limit=10):
         """
         Full correction pipeline in two stages.
@@ -356,15 +441,16 @@ class ClusterCollection:
         bfs_hop_limit : int
             BFS depth limit. Default 10.
         """
-        self.split_correction(
-            max_iterations=max_iterations,
-            bfs_hop_limit=bfs_hop_limit
-        )
-        self.weak_cluster_correction(
-            dominance_tolerance=dominance_tolerance,
-            benefit_threshold=benefit_threshold,
-            bfs_hop_limit=bfs_hop_limit
-        )
+        if apply_advanced:
+            self.split_correction(
+                max_iterations=max_iterations,
+                bfs_hop_limit=bfs_hop_limit
+            )
+            self.weak_cluster_correction(
+                dominance_tolerance=dominance_tolerance,
+                benefit_threshold=benefit_threshold,
+                bfs_hop_limit=bfs_hop_limit
+            )
         self.report.final_cluster_count = self.n_clusters()
 
     # ═══════════════════════════════════════════════════════════════════════════
@@ -687,37 +773,6 @@ class ClusterCollection:
 
             self._decide(weak, receivers, benefit_threshold, bfs_hop_limit)
 
-    # def weak_cluster_correction(self, gap_dominance_ratio=2.0,
-    #                              benefit_threshold=0.2, bfs_hop_limit=10):
-    #     """
-    #     Detects weak or artefact clusters via σ gap statistic and either
-    #     merges them into suitable receivers via transfer benefit, or removes
-    #     them if no benefit is high enough.
-
-    #     Persistence protection: clusters with max_persistence >=
-    #     PERSISTENCE_PROTECTION_THRESHOLD are excluded from removal analysis —
-    #     they are genuine corners regardless of atom count.
-    #     """
-    #     clusters = self.get_clusters()
-    #     if len(clusters) < 2:
-    #         return
-
-    #     suspicious = self._find_suspicious_clusters(
-    #         clusters, gap_dominance_ratio
-    #     )
-    #     if not suspicious:
-    #         return
-
-    #     suspicious_sorted = sorted(suspicious,
-    #                                 key=lambda c: c._suspicion_score)
-    #     suspicious_ids    = {c.id for c in suspicious_sorted}
-
-    #     for weak in suspicious_sorted:
-    #         if weak.n_atoms == 0:
-    #             continue
-    #         receivers = [c for c in self.get_clusters()
-    #                      if c.id not in suspicious_ids and c.n_atoms > 0]
-    #         self._decide(weak, receivers, benefit_threshold, bfs_hop_limit)
 
     def _atom_persistence(self, atom):
         """ Best-available persistence score for a single atom. """
@@ -729,52 +784,6 @@ class ClusterCollection:
         d = atom.get_distance_to_ellipsoid()
         return d if d is not None else 0.0
 
-    # def _find_suspicious_clusters(self, clusters, gap_dominance_ratio):
-    #     """
-    #     σ = P_k * sqrt(n_k / Ñ). Gap statistic on candidates (excluding
-    #     protected high-persistence clusters). Cut applied only if the
-    #     largest gap dominates the second by at least gap_dominance_ratio.
-    #     """
-    #     n        = len(clusters)
-    #     n_median = np.median([c.n_atoms for c in clusters])
-    #     if n_median == 0:
-    #         return []
-
-    #     for c in clusters:
-    #         pk = c.max_persistence if c.max_persistence is not None else 0.0
-    #         c._suspicion_score = pk * np.sqrt(c.n_atoms / n_median)
-
-    #     protected_ids = {
-    #         c.id for c in clusters
-    #         if (c.max_persistence is not None and
-    #             c.max_persistence >= PERSISTENCE_PROTECTION_THRESHOLD)
-    #     }
-
-    #     candidates = sorted(
-    #         [c for c in clusters if c.id not in protected_ids],
-    #         key=lambda c: c._suspicion_score
-    #     )
-    #     if len(candidates) < 2:
-    #         return []
-
-    #     sigmas = np.array([c._suspicion_score for c in candidates])
-    #     gaps   = np.array([
-    #         (sigmas[k+1] - sigmas[k]) / sigmas[k+1]
-    #         if sigmas[k+1] > 1e-10 else 0.0
-    #         for k in range(len(candidates) - 1)
-    #     ])
-    #     if gaps.max() < 1e-10:
-    #         return []
-
-    #     sorted_gaps = np.sort(gaps)[::-1]
-    #     largest_gap = sorted_gaps[0]
-    #     second_gap  = sorted_gaps[1] if len(sorted_gaps) > 1 else 0.0
-
-    #     if second_gap < 1e-10 or (largest_gap / second_gap) < gap_dominance_ratio:
-    #         return []
-
-    #     cut_idx = int(np.argmax(gaps))
-    #     return candidates[:cut_idx + 1]
 
     def _transfer_benefit(self, weak, receiver, d_tilde):
         """ B(j→i) = P_i * (1 - n_i / Ñ) * exp(-D_ij / d̃) """
@@ -787,51 +796,7 @@ class ClusterCollection:
         d_ij = np.linalg.norm(weak.centre - receiver.centre)
         return pi * (1.0 - ni / n_tilde) * np.exp(-d_ij / d_tilde)
 
-    # def _decide(self, weak, receivers, benefit_threshold, bfs_hop_limit):
-    #     """ Merge weak into best receiver if B > threshold, else remove. """
-    #     if not receivers:
-    #         self._remove_cluster(weak, reason="No valid receivers available.")
-    #         return
-
-    #     all_clusters = self.get_clusters()
-    #     centres      = np.array([c.centre for c in all_clusters if c.n_atoms > 0])
-    #     if len(centres) >= 2:
-    #         diff    = centres[:, None, :] - centres[None, :, :]
-    #         D_all   = np.sqrt((diff ** 2).sum(axis=-1))
-    #         np.fill_diagonal(D_all, np.inf)
-    #         d_tilde = float(np.median(D_all[D_all < np.inf]))
-    #     else:
-    #         d_tilde = 1.0
-
-    #     best_receiver, best_benefit = None, -np.inf
-    #     for r in receivers:
-    #         b = self._transfer_benefit(weak, r, d_tilde)
-    #         if b > best_benefit:
-    #             best_benefit, best_receiver = b, r
-
-    #     if best_benefit > benefit_threshold:
-    #         noise_between = self._noise_atoms_between(weak, best_receiver)
-    #         weak_id       = weak.id
-    #         best_receiver.merge_with(weak)
-    #         if noise_between:
-    #             best_receiver.absorb_intermediate_atoms(noise_between)
-    #             for a in noise_between:
-    #                 self._noise_atoms.remove(a)
-    #         del self._clusters[weak_id]
-    #         self.report.add(CorrectionAction(
-    #             action_type       = "MERGE",
-    #             clusters_involved = [weak_id, best_receiver.id],
-    #             reason            = (f"Weak cluster (σ={weak._suspicion_score:.3f}) "
-    #                                  f"merged into C{best_receiver.id} "
-    #                                  f"(B={best_benefit:.3f})"),
-    #             confidence        = best_benefit
-    #         ))
-    #     else:
-    #         self._remove_cluster(
-    #             weak,
-    #             reason=(f"Weak cluster (σ={weak._suspicion_score:.3f}), "
-    #                     f"best B={best_benefit:.3f} below threshold. Removed.")
-    #         )
+    
     def _decide(self, weak, receivers, benefit_threshold, bfs_hop_limit):
         """ Merge weak into best receiver if B > threshold, else remove. """
         if not receivers:
@@ -979,12 +944,41 @@ class ClusterCollection:
     # ═══════════════════════════════════════════════════════════════════════════
 
     def debug_correction(self, max_iterations=5, dominance_tolerance=0.8,
-                        benefit_threshold=0.2, bfs_hop_limit=10):
+                        benefit_threshold=0.2, bfs_hop_limit=10,
+                        report_mode=None):
         """
         Prints a full diagnostic trace of what run_correction() would do,
-        without applying any changes. Shows both Stage 1 (coherent gap
-        analysis) and Stage 2 (σ gap statistic).
+        without applying any changes.
+
+        Parameters
+        ----------
+        report_mode : {'full', 'compact', 'none'} or None
+            Controls verbosity. If None, uses self._report_mode set by build().
+            'none'    → prints nothing.
+            'compact' → prints only the molecule header and final cluster count.
+            'full'    → prints the complete diagnostic trace.
         """
+        mode = self._report_mode
+
+        print(f"[DEBUG] debug_correction() effective mode = {mode!r} "
+          f"(param={report_mode!r}, stored={self._report_mode!r})")
+
+        if mode == "none":
+            return
+
+        # Molecule header — visible marker for start of a molecule's report
+        mol_name = getattr(self._molecule, "get_name", lambda: "unknown")()
+        print("\n" + "=" * 60)
+        print(f"====   MOLECULE: {mol_name}")
+        print("=" * 60)
+
+        if mode == "compact":
+            n = self.n_clusters()
+            print(f"  Clusters detected: {n}")
+            if self._clustering_params:
+                print(f"  Clustering: {self._clustering_strategy} "
+                    f"with {self._clustering_params}")
+            return
         clusters = self.get_clusters()
         n        = len(clusters)
 
@@ -1009,6 +1003,24 @@ class ClusterCollection:
                   f"{c.mean_persistence:>10.4f}  "
                   f"{np.array2string(c.centre, precision=2, suppress_small=True):<32}  "
                   f"{sig_str}")
+            
+        # ── Clustering parameters used ────────────────────────────────────────
+        print("\n── Clustering parameters ────────────────────────────────────")
+        print(f"  strategy: {self._clustering_strategy}")
+
+        # Show molecular radius if any parameter was auto-computed
+        if self._clustering_defaults_applied and self._clustering_strategy == "euclidean":
+            R = self._molecule.get_molecular_radius()
+            print(f"  molecular radius: {R:.3f} Å  "
+                f"(default eps = clip(R/3, 2.0, 3.5) = "
+                f"{float(np.clip(R/3, 2.0, 3.5)):.3f})")
+
+        print(f"  strategy: {self._clustering_strategy}")
+        for key, value in self._clustering_params.items():
+            if key in self._clustering_defaults_applied:
+                print(f"  {key} = {value}  ← default (auto-computed)")
+            else:
+                print(f"  {key} = {value}  (user-provided)")
 
         # ── Distance matrix ────────────────────────────────────────────────
         print("\n── Inter-cluster distance matrix ────────────────────────────")

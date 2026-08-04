@@ -1,13 +1,17 @@
 import os
 import re
 import pandas as pd
+import warnings
 from mol3D_io import list_sdf_files, load_sdf
 from mol3D_molecule import Molecule3D
 
 class MolecularLibrary:
 
     ###     CLASS CONSTRUCTOR
-    def __init__(self, folder_path, clustering_strategy = "euclidean", use_persistence = None, persistence_params = None, path_df_porosity = None):
+    def __init__(self, folder_path, clustering_strategy="euclidean",
+                use_persistence=None, persistence_params=None,
+                path_df_porosity=None, default_eps=None, default_min_samples=1,
+                report_mode = "full", apply_advanced_clustering=True):
 
         ###     Storage information
         self.folder = folder_path
@@ -25,6 +29,10 @@ class MolecularLibrary:
                 "mode": "discrete"
             }
 
+        ###     Default eps
+        self.default_eps         = default_eps          # None → auto (mol radius)
+        self.default_min_samples = default_min_samples
+
         ###     Porosity data
         self.df_porosity = None
         if path_df_porosity is not None:
@@ -33,6 +41,9 @@ class MolecularLibrary:
 
         ###     Clustering parameters
         self.clustering_strategy = clustering_strategy
+
+        self.report_mode = report_mode                                  # Report mode for the advanced clustering
+        self.apply_advanced_clustering  = apply_advanced_clustering
     #----    
     
     #-------------------------------------------#
@@ -139,57 +150,6 @@ class MolecularLibrary:
     #-------------------------------------------#
 
     ###
-    def _get_clustering_params_from_porosity(self, sdf_name):
-        """
-        Generate clustering parameters based on porosity data (LCD).
-
-        Parameters
-        ----------
-        sdf_name : str
-            Filename or path of the SDF file. If a bare filename is given
-            (no directory component), it is resolved against self.folder.
-            The molecule identifier used for lookup is read from the file's
-            internal header (first line), NOT derived from the filename —
-            file renames don't affect matching.
-
-        Returns
-        -------
-        dict
-            Clustering parameters: {"eps": float, "min_samples": int}
-        """
-        default_params = {"eps": 2.0, "min_samples": 1}
-        if self.df_porosity is None:
-            return default_params
-
-        sdf_path = sdf_name
-        if not os.path.isabs(sdf_path) and not os.path.dirname(sdf_path):
-            sdf_path = os.path.join(self.folder, sdf_name)
-
-        if not os.path.isfile(sdf_path):
-            raise FileNotFoundError(
-                f"Could not locate SDF file '{sdf_name}' — tried '{sdf_path}'. "
-                f"Check that self.folder is set correctly (currently: {self.folder!r})."
-            )
-
-        title = self._read_sdf_title(sdf_path)
-        clean_name = self._clean_molecule_name(title)
-
-        row = self.df_porosity[self.df_porosity["clean_name"] == clean_name]
-        if row.empty:
-            return default_params
-
-        lcd = row.iloc[0]["LCD"]
-        if pd.isna(lcd):
-            return default_params
-
-        return {
-            "eps": float(lcd) / 2.0,
-            "min_samples": 1
-        }
-
-
-
-    # ###
     # def _get_clustering_params_from_porosity(self, sdf_name):
     #     """
     #     Generate clustering parameters based on porosity data (LCD).
@@ -197,35 +157,39 @@ class MolecularLibrary:
     #     Parameters
     #     ----------
     #     sdf_name : str
-    #         Filename of the SDF (e.g., '1234567_0.sdf')
+    #         Filename or path of the SDF file. If a bare filename is given
+    #         (no directory component), it is resolved against self.folder.
+    #         The molecule identifier used for lookup is read from the file's
+    #         internal header (first line), NOT derived from the filename —
+    #         file renames don't affect matching.
 
     #     Returns
     #     -------
     #     dict
     #         Clustering parameters: {"eps": float, "min_samples": int}
     #     """
-
     #     default_params = {"eps": 2.0, "min_samples": 1}
-
     #     if self.df_porosity is None:
     #         return default_params
 
-    #     clean_name = self._clean_molecule_name(sdf_name)
+    #     sdf_path = sdf_name
+    #     if not os.path.isabs(sdf_path) and not os.path.dirname(sdf_path):
+    #         sdf_path = os.path.join(self.folder, sdf_name)
 
-    #     print("-----------")
-    #     print(clean_name)
-    #     print(self.df_porosity)
+    #     if not os.path.isfile(sdf_path):
+    #         raise FileNotFoundError(
+    #             f"Could not locate SDF file '{sdf_name}' — tried '{sdf_path}'. "
+    #             f"Check that self.folder is set correctly (currently: {self.folder!r})."
+    #         )
+
+    #     title = self._read_sdf_title(sdf_path)
+    #     clean_name = self._clean_molecule_name(title)
 
     #     row = self.df_porosity[self.df_porosity["clean_name"] == clean_name]
-
-    #     print(row)
-    #     print("-----------")
-
     #     if row.empty:
     #         return default_params
 
     #     lcd = row.iloc[0]["LCD"]
-
     #     if pd.isna(lcd):
     #         return default_params
 
@@ -233,7 +197,44 @@ class MolecularLibrary:
     #         "eps": float(lcd) / 2.0,
     #         "min_samples": 1
     #     }
-            
+
+
+
+    def _get_clustering_params_from_porosity(self, sdf_name):
+        """
+        Resolve clustering parameters with the following precedence:
+            1. Porosity LCD/2 if the molecule is found in the porosity data.
+            2. User-provided default_eps (from CLI --eps) if no porosity match.
+            3. Empty eps → ClusterCollection.build() auto-computes from
+            molecular radius.
+        """
+        fallback_params = {"min_samples": self.default_min_samples}
+        if self.default_eps is not None:
+            fallback_params["eps"] = self.default_eps
+
+        if self.df_porosity is None:
+            return fallback_params
+
+        sdf_path = sdf_name
+        if not os.path.isabs(sdf_path) and not os.path.dirname(sdf_path):
+            sdf_path = os.path.join(self.folder, sdf_name)
+        if not os.path.isfile(sdf_path):
+            raise FileNotFoundError(
+                f"Could not locate SDF file '{sdf_name}' — tried '{sdf_path}'. "
+                f"Check that self.folder is set correctly (currently: {self.folder!r})."
+            )
+
+        title      = self._read_sdf_title(sdf_path)
+        clean_name = self._clean_molecule_name(title)
+        row        = self.df_porosity[self.df_porosity["clean_name"] == clean_name]
+        if row.empty:
+            return fallback_params
+
+        lcd = row.iloc[0]["LCD"]
+        if pd.isna(lcd):
+            return fallback_params
+
+        return {"eps": float(lcd) / 2.0, "min_samples": self.default_min_samples}
 
 
     ###
@@ -275,7 +276,9 @@ class MolecularLibrary:
             ellipsoid = mol3d.detect_corners(clustering_strategy = self.get_clustering_strategy(),
                                              clustering_params=clustering_params,
                                              use_persistence=self.get_use_persistence(),
-                                             persistence_params = self.get_persistence_params())
+                                             persistence_params = self.get_persistence_params(),
+                                             report_mode=self.report_mode, 
+                                             apply_advanced_clustering=self.apply_advanced_clustering)
 
             if ellipsoid is None:
                 print(f"Ellipsoid fitting failed for {fname}, skipping.")
@@ -286,7 +289,8 @@ class MolecularLibrary:
             entry = {
                 "molecule": fname[:-4],
                 "corners": descriptors.number_of_corners(),
-                "elongation": descriptors.molecular_elongation(ellipsoid),
+                "elongation_1_3": descriptors.molecular_elongation(ellipsoid),
+                "elongation_1_2": descriptors.molecular_elongation_flat(ellipsoid),
                 "corner_cardinality_max": descriptors.corner_cardinality_max(),
                 "corner_cardinality_avg": descriptors.corner_cardinality_avg(),
                 "corner_weight_max": descriptors.corner_weight_max(),
@@ -339,15 +343,6 @@ class MolecularLibrary:
         return self.clustering_strategy
     
 
-# if __name__ == "__main__":
-#     import sys
-#     if len(sys.argv) != 2:
-#         print("Usage: python mol3D_library.py path_to_sdf_folder")
-#     else:
-#         folder_path = sys.argv[1]
-#         lib = MolecularLibrary(folder_path)
-#         df = lib.process_library()
-#         print("Processed library and saved descriptors to:", os.path.join(folder_path, "molecular_descriptors.csv"))
 
 if __name__ == "__main__":
     import argparse
@@ -410,11 +405,17 @@ if __name__ == "__main__":
         help="Compute persistence only for atoms currently classified as outside."
     )
 
+    # Detect whether --eps was explicitly provided by comparing against argparse's
+    # stored default. We change the default to None so we can distinguish
+    # "user set eps" from "user didn't touch it".
+
     parser.add_argument(
         "--eps",
         type=float,
-        default=2.0,
-        help="Default DBSCAN eps value for euclidean clustering."
+        default=None,
+        help="Manual eps override for DBSCAN. Ignored if --porosity is given. "
+            "If neither --porosity nor --eps is provided, eps is auto-computed "
+            "from the molecular radius."
     )
 
     parser.add_argument(
@@ -424,7 +425,32 @@ if __name__ == "__main__":
         help="DBSCAN min_samples."
     )
 
+    parser.add_argument(
+        "--no-advanced-clustering",
+        action="store_true",
+        help="Skip Stage 1 (split correction) and Stage 2 (weak cluster correction). "
+            "Useful for baseline comparison — leaves raw DBSCAN clusters untouched."
+    )
+
+    parser.add_argument(
+        "--report",
+        choices=["full", "compact", "none"],
+        default="full",
+        help="Verbosity of per-molecule report. 'none' silences everything, "
+            "'compact' shows only molecule name and cluster count, "
+            "'full' shows the full diagnostic trace."
+    )
+
     args = parser.parse_args()
+
+    if args.porosity is not None and args.eps is not None:        
+        warnings.warn(
+            "Both --porosity and --eps were provided. --porosity takes precedence; "
+            "--eps will be ignored. Using LCD/2 from porosity data."
+        )
+        resolved_default_eps = None
+    else:
+        resolved_default_eps = args.eps    # may be None → auto from molecular radius
 
     if args.no_persistence:
         use_persistence = False
@@ -445,7 +471,19 @@ if __name__ == "__main__":
         persistence_params=persistence_params,
         path_df_porosity=args.porosity,
         clustering_strategy=args.clustering_strategy,
+        default_eps=resolved_default_eps,
+        default_min_samples=args.min_samples,
+        apply_advanced_clustering=not args.no_advanced_clustering,
+        report_mode=args.report,
     )
+
+    # lib = MolecularLibrary(
+    #     folder_path=args.folder,
+    #     use_persistence=use_persistence,
+    #     persistence_params=persistence_params,
+    #     path_df_porosity=args.porosity,
+    #     clustering_strategy=args.clustering_strategy,
+    # )
 
     df = lib.process_library()
 

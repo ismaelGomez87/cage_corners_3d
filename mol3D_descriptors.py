@@ -100,7 +100,7 @@ class MoleculeDescriptors:
     def max_internal_distance(self):
         # internal = [atom.get_distance_to_ellipsoid() for atom in self.molecule.atoms if atom.get_classification() == 'inside']
         internal = [atom.get_distance_to_ellipsoid() for atom in self.molecule.get_relevant_atoms() if atom.get_classification() == 'inside']
-        return round(max(internal, default=None), 2)
+        return round(max(internal, default=-1), 2)
 
     def external_internal_distance_ratio(self):
         ext = self.max_external_distance()

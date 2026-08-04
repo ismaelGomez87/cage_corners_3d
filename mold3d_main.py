@@ -118,7 +118,8 @@ TEST_CASES = [
 
     {"test_id": "test_18", "name": "belt_pentagon",
      "path":   "data/Cage_molecules_shape_50/101964660_belt_pentagon.sdf",
-     "params": {"eps": 1.3, "min_samples": 1},
+    #  "params": {"eps": 1.3, "min_samples": 1},
+    "params": {},
      "note":   "Apparently fixed after regularized algorithm"},
 
     {"test_id": "test_19", "name": "prism5",
@@ -143,9 +144,8 @@ TEST_CASES = [
 
     {"test_id": "test_23", "name": "belt_rectangle_eps28",
      "path":   "data/Cage_molecules_shape_50/102319015_belt_rectangle.sdf",
-     "params": {"eps": 2.8, "min_samples": 1},
-     "note":   "Fixes @EPS=2.8 (2x carbon distance). "
-              "Maybe persistence-based reclassification fixes it too"},
+     "params": {"eps": 2.0, "min_samples": 1},
+     "note":   "Fixes @EPS=2.0 + Persistence threshold algorithm. "},
 
     {"test_id": "test_24", "name": "prism3_tricky",
      "path":   "data/Cage_molecules_shape_50/102580403_prism3.sdf",
@@ -162,7 +162,7 @@ TEST_CASES = [
     {"test_id": "test_26", "name": "diaper",
      "path":   "data/Cage_molecules_shape_50/121337456_diaper.sdf",
      "params": {"eps": 3.6, "min_samples": 1},
-     "note":   "Identified corners make sense, though not topological vertices"},
+     "note":   "With the improved algorithm most corners drop"},
 
     {"test_id": "test_27", "name": "tetrahedron_full",
      "path":   "data/Cage_molecules_shape_50/1570863_0_full_tetrahedron.sdf",
@@ -178,7 +178,7 @@ TEST_CASES = [
 
     {"test_id": "test_29", "name": "belt_square_topology",
      "path":   "data/Cage_molecules_shape_50/235007_belt_square.sdf",
-     "params": {"eps": 2.8, "min_samples": 1},
+     "params": {"eps": 2.0, "min_samples": 1},
      "note":   "EPS=2.8 fixes. Needs topology/cluster combination to fully work"},
 
     # {"test_id": "test_30", "name": "orthohedron_degenerate",                          # Duplicate of 11
@@ -188,7 +188,7 @@ TEST_CASES = [
 
     {"test_id": "test_31", "name": "disk_lcd_issue",
      "path":   "data/Cage_molecules_shape_50/4108165_0_disk.sdf",
-     "params": {"eps": 5.0, "min_samples": 1},
+     "params": {"eps": 3.5, "min_samples": 1},
      "note":   "LCD/2 a bit too much here. Aggressive pruning maybe?"},
 
     {"test_id": "test_32", "name": "star_pca_fallback",
