@@ -1,4 +1,6 @@
 # File: main.py
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -8,9 +10,11 @@ from mol3D_geometry import Ellipsoid
 # from mol3D_clustering import cluster_external_atoms
 
 
+# ═══════════════════════════════════════════════════════════════════════════════
+#   AUXILIARY FUNCTIONS
+# ═══════════════════════════════════════════════════════════════════════════════
 
-###
-def print_mol_descriptors(mol3d):
+def print_mol_descriptors(mol3d, ellipsoid):
     descriptor_table = pd.DataFrame({
         "Descriptor": [
             "Corners",
@@ -24,7 +28,9 @@ def print_mol_descriptors(mol3d):
             "Relative corner weight",
             "Maximum external distance",
             "Maximum internal distance",
-            "External/internal distance ratio"
+            "External/internal distance ratio",
+            "Corner atom count variance",
+            "Corner mass variance"
         ],
         "Value": [
             mol3d.descriptors.number_of_corners(),
@@ -38,14 +44,16 @@ def print_mol_descriptors(mol3d):
             mol3d.descriptors.relative_corner_weight(),
             mol3d.descriptors.max_external_distance(),
             mol3d.descriptors.max_internal_distance(),
-            mol3d.descriptors.external_internal_distance_ratio()
+            mol3d.descriptors.external_internal_distance_ratio(),
+            mol3d.descriptors.corner_atom_count_variance(),
+            mol3d.descriptors.corner_mass_variance()
         ]
     })
 
     print("\nMolecular descriptors")
     print(descriptor_table.to_string(index=False))
 
-###
+
 def build_atom_descriptors(atoms, bonds):
     """
     Build coordinates, labels, and a dataframe of atom descriptors
@@ -101,219 +109,165 @@ def ensure_iterable_mols(mols):
     return [mols]
 
 
+# ═══════════════════════════════════════════════════════════════════════════════
+#   RUN A SINGLE MOLECULE
+# ═══════════════════════════════════════════════════════════════════════════════
 
-if __name__ == "__main__":
-    # sdf_path = "data/Shape_analysis_molecules_100/101504996.sdf"
-    # sdf_path = "data/Shape_analysis_molecules_100/101161596.sdf"
-    # sdf_path = "data/Shape_analysis_molecules_100/VOMPAQ.sdf"
-    # sdf_path = "data/Shape_analysis_molecules_100/102151215.sdf"
-    # sdf_path = "data/Shape_analysis_molecules_100/015505942.sdf"
-    # sdf_path = "data/Shape_analysis_molecules_100/102221570.sdf"
-    # sdf_path = "data/Shape_analysis_molecules_100/101377082.sdf"
-    # sdf_path = "data/Shape_analysis_molecules_100/044224624.sdf"
-    # sdf_path = "data/Shape_analysis_molecules_100/5251414.sdf"
-    # sdf_path = "data/Shape_analysis_molecules_100/11193642.sdf"
-    # sdf_path = "../cod/porosity_cod1_sdf/1001668_0.sdf"
+def run_molecule(sdf_path, clustering_params=None, strategy="euclidean",
+                  use_persistence=True, persistence_params=None, show_plots=True,
+                  apply_advanced_clustering=True, report_mode="full",
+                  plot_ellipsoid=True):
+    """
+    Loads an SDF file by path and runs the full corner detection pipeline
+    on it. Mirrors mol3D_testing.run_case, but takes a direct file path
+    instead of a predefined test-case registry entry.
 
+    Parameters
+    ----------
+    sdf_path : str
+        Path to the SDF file to analyze.
+    clustering_params : dict, optional
+        Parameters passed to the clustering strategy (e.g. {"eps": 2.8,
+        "min_samples": 1}). Defaults to {}, letting the clustering
+        strategy auto-determine its own parameters.
+    apply_advanced_clustering : bool
+        If False, Stage 1 (split correction) and Stage 2 (weak cluster
+        correction) are skipped. Useful for baseline / before-after figures.
+    report_mode : {'full', 'compact', 'none'}
+        Verbosity of the correction report.
+    """
+    if clustering_params is None:
+        clustering_params = {}
 
+    if persistence_params is None:
+        persistence_params = {
+            "alpha_values": [1.00, 1.02, 1.04, 1.06, 1.08, 1.10],
+            "only_current_outside": True,
+            "mode": "discrete"
+        }
 
-    # sdf_path = "data/cod_filter_test_25/4031095_0.sdf"    #   Triangle with 3rd dimension structure
-    # clustering_params = {"eps": 2.8, "min_samples": 1}
+    print("\n" + "═" * 60)
+    print(f"  {sdf_path}")
+    print(f"  params                    : {clustering_params}")
+    print(f"  apply_advanced_clustering : {apply_advanced_clustering}")
+    print(f"  report_mode               : {report_mode}")
+    print("═" * 60)
 
-    # sdf_path = "data/cod_filter_test_25/4100638_0.sdf"      #   Tetrahedron with wide corners  
-    # clustering_params = {"eps": 3.4, "min_samples": 1}
-    
-    
-    # sdf_path = "data/cod_filter_test_25/4122708_0.sdf"    #   Disk with lots of external atoms
-    # clustering_params = {"eps": 2.8, "min_samples": 1}  
-    
-    
-    # sdf_path = "data/cod_filter_test_25/4120366_0.sdf"    # Lace
-    # clustering_params = {"eps": 2.8, "min_samples": 1}
-    
-    
-
-
-    #####       STRUCTURES WITH ISSUES
-
-    # sdf_path = "data/Cage_molecules_shape_50/4020320_0_ortohedron.sdf"    #   Triangle with 3rd dimension structure; NOTE: ISSUED CASE!!!!
-    # clustering_params = {"eps": 2.9, "min_samples": 1}
-
-    
-
-    #####       SELECTED STRUCTURES
-
-
-    
-    # sdf_path = "data/Cage_molecules_shape_50/4100638_0_tetrahedron.sdf"    #   Pseudo-Tetrahedron
-    # clustering_params = {"eps": 3.4, "min_samples": 1}
-
-    # sdf_path = "data/Cage_molecules_shape_50/7026079_0_triangle_sandwich.sdf"    #   Triangle with 3rd dimension structure / side openings
-    # clustering_params = {"eps": 3.2, "min_samples": 1}
-
-
-    # sdf_path = "data/Cage_molecules_shape_50/102211775_cube.sdf"    #   Cube structure; Interesting case to show persistence
-    # clustering_params = {"eps": 1.75, "min_samples": 1}             #   
-
-    # sdf_path = "data/cod_filter_test_25/1570863_0.sdf"    #     Actual Tetrahedron
-    # clustering_params = {"eps": 2.8, "min_samples": 1}
-
-    # sdf_path = "data/Cage_molecules_shape_50/1566543_0_square_3D_side_holes.sdf"      #   [EXAMPLE 1] Square 
-    # clustering_params = {"eps": 3.0, "min_samples": 1}
-
-    # sdf_path = "data/Cage_molecules_shape_50/16148678_prism.sdf"                      #   [EXAMPLE 2] Prism 
-    # clustering_params = {"eps": 1.7, "min_samples": 3}                  
-
-    # sdf_path = "data/Cage_molecules_shape_50/101579041_drone.sdf"                     #   [EXAMPLE 3] Drone-like structure 
-    # clustering_params = {"eps": 1.6, "min_samples": 1}
-
-    sdf_path = "data/cod_filter_test_25/1559786_0.sdf"                                #   [EXAMPLE 4] Circle with a tail 
-    clustering_params = {"eps": 2.0, "min_samples": 1}
-
-    ####
-
-    sdf_path = "data/Cage_molecules_shape_50/100983420_belt_triangle.sdf"
-    clustering_params = {"eps": 3.0, "min_samples": 1}
-
-    
-    sdf_path = "data/Cage_molecules_shape_50/7201487_0_tetrahedron_wide.sdf"            #  Particular case as one of the corners is too wide and not well identified
-    clustering_params = {"eps": 5.6, "min_samples": 1}
-
-
-    sdf_path = "data/Cage_molecules_shape_50/4020320_0_ortohedron.sdf"                  #   Edge case on connecting atoms (slightly bigger EPS gets it)
-    clustering_params = {"eps": 2.95, "min_samples": 1}
-
-    
-    sdf_path = "data/Cage_molecules_shape_50/101199196_belt_rectangle.sdf"              #   Works with regularized fit
-    clustering_params = {"eps": 1.0, "min_samples": 1}
-    
-    # sdf_path = "data/Cage_molecules_shape_50/101270176_rotor3.sdf"                      #   DEGENERATE ELLIPSOID!!!! Uses regularized fit algorithm
-    # clustering_params = {"eps": 2.0, "min_samples": 1}                                  #   Similar edge case with border atoms. Minimum eps of 2.0 improves cluster (LCD/2 too small)
-    
-    # sdf_path = "data/Cage_molecules_shape_50/101377082_ortohedron.sdf"                  #   Low persistence surface atoms present
-    # clustering_params = {"eps": 2.25, "min_samples": 1}                                 #   
-    
-    # sdf_path = "data/Cage_molecules_shape_50/101771978_prism3.sdf"                      #   This looks like it was degenerate on the previous algoritm
-    # clustering_params = {"eps": 1.03, "min_samples": 1}                                 #   "Antennas" stealing all the attention. Not ideal. Eps = 2.0 has no impact
-
-    # sdf_path = "data/Cage_molecules_shape_50/101843402_belt_rectangle.sdf"              #   Setting the minimum EPS = 2.0 fixes the corners.   
-    # clustering_params = {"eps": 2.0, "min_samples": 1}                                  #   NOTE: Changing EPS seems to increase the number of atoms considered?
-
-    sdf_path = "data/Cage_molecules_shape_50/101949067_belt_square.sdf"                 #   2 corners more than needed. EPS = 2.0 does not fix it   (2.8 does)
-    clustering_params = {"eps": 2.0, "min_samples": 1}                                  #   Weak corners would vanish based on persistence criterion
-
-    # sdf_path = "data/Cage_molecules_shape_50/101964660_belt_pentagon.sdf"               #   Apparently fixed after regularized algorithm
-    # clustering_params = {"eps": 1.3, "min_samples": 1}
-
-
-    # sdf_path = "data/Cage_molecules_shape_50/102211772_prism5.sdf"                      #   Perfect!
-    # clustering_params = {"eps": 1.3, "min_samples": 1}
-
-    # sdf_path = "data/Cage_molecules_shape_50/102211775_cube.sdf"                        #   Perfect!
-    # clustering_params = {"eps": 1.75, "min_samples": 1}
-    
-    # sdf_path = "data/Cage_molecules_shape_50/102218044_belt_circle.sdf"                 #   Degenerate ellipsoid (uses PCA, does not work!!)
-    # clustering_params = {"eps": 1.5, "min_samples": 1}
-
-    # sdf_path = "data/Cage_molecules_shape_50/102284634_belt_square.sdf"                 #    Same as above
-    # clustering_params = {"eps": 2.0, "min_samples": 1}
-
-    # sdf_path = "data/Cage_molecules_shape_50/102319015_belt_rectangle.sdf"              #   Fixes @EPS = 2.8 (2 times carbon distance)
-    # clustering_params = {"eps": 2.8, "min_samples": 1}                                  #   Maybe persistence-based reclassification fixes it too
-
-    # sdf_path = "data/Cage_molecules_shape_50/102580403_prism3.sdf"                      #   EPS=2.8 is too aggresive in this case but the geometry is rather tricky
-    # clustering_params = {"eps": 2.0, "min_samples": 1}                                  #   Persistence highlights the true corners quite clearly
-
-    # sdf_path = "data/Cage_molecules_shape_50/11262018_belt_circle.sdf"                  #   This isn't actually a circle and the results make sense   
-    # clustering_params = {"eps": 2.15, "min_samples": 1}                                 #   One corner potentially lost if persistence based prunning is applied
-
-    # sdf_path = "data/Cage_molecules_shape_50/121337456_diaper.sdf"                      #   The identified corners make sense, although they are not topological vertices
-    # clustering_params = {"eps": 3.6, "min_samples": 1}
-    
-    # sdf_path = "data/Cage_molecules_shape_50/1570863_0_full_tetrahedron.sdf"            #   Perfect!
-    # clustering_params = {"eps": 2.9, "min_samples": 1}
-
-    # sdf_path = "data/Cage_molecules_shape_50/16148678_prism.sdf"                        #   EPS=2.0 still some strange cases, EPS=2.8 too aggresive
-    # clustering_params = {"eps": 2.0, "min_samples": 1}                                  #   Again, joints protrude towards the cavity thus are not found. Persistence may fix some weird cases.
-    
-    # sdf_path = "data/Cage_molecules_shape_50/235007_belt_square.sdf"                    #   EPS=2.8 fixes. Needs some topology / cluster combination to fully work
-    # clustering_params = {"eps": 2.8, "min_samples": 1}          
-    
-    sdf_path = "data/Cage_molecules_shape_50/4020320_0_ortohedron.sdf"                  #   This is the well-known degenerate case 
-    clustering_params = {"eps": 2.95, "min_samples": 1}
-    
-    # sdf_path = "data/Cage_molecules_shape_50/4108165_0_disk.sdf"                        #   LCD/2 is a bit too much here
-    # clustering_params = {"eps": 5.0, "min_samples": 1}                                  #   Agressive prunning maybe?
-
-    # sdf_path = "data/Cage_molecules_shape_50/7133774_0_star.sdf"                        #   Falls back to PCA ellipsoid, works fine!
-    # clustering_params = {"eps": 3.75, "min_samples": 1}                                 #   
-
-
-
-
-    #--------------------------------#
-    #     CLUSTERING PARAMETERS      #
-    #--------------------------------#
-
-
-    # strategy = "spherical"   # or "euclidean"
-    strategy = "euclidean"
-
-    # if strategy == "euclidean":
-    #     clustering_params = {"eps": 2.8, "min_samples": 1}
-    # else:
-    #     clustering_params = {"eps_angle": 0.20, "min_samples": 1}
-
-    #-------------------------------#
-    #   ELLIPSE PERSISTENCE PARAMS  #
-    #-------------------------------#  
-
-    use_persistence = True
-    persistence_params = {
-        "alpha_values": [1.00, 1.02, 1.04, 1.06, 1.08, 1.10],
-        "only_current_outside": True,
-        "mode": "discrete"
-    }
-
-
-    #-------------------------------#
-    #       INITIATE EXECUTION      #
-    #-------------------------------#
- 
-    ###     Load the molecule with failsafe
-    mols = load_sdf(sdf_path, removeHs=False, sanitize=False)
-    mols = ensure_iterable_mols(mols)
-    mol = mols[0]
-
+    mols  = ensure_iterable_mols(load_sdf(sdf_path, removeHs=False, sanitize=False))
+    mol   = mols[0]
     mol3d = Molecule3D(mol)
 
-    ###     Corner detection algorithm
-    ellipsoid = mol3d.detect_corners(clustering_strategy=strategy, 
-                                     clustering_params=clustering_params,
-                                     use_persistence=use_persistence,
-                                     persistence_params=persistence_params, 
-                                     recluster_distance_threshold_factor = 0.3)
+    ellipsoid = mol3d.detect_corners(
+        clustering_strategy=strategy,
+        clustering_params=clustering_params,
+        use_persistence=use_persistence,
+        persistence_params=persistence_params,
+        recluster_distance_threshold_factor=0.3,
+        apply_advanced_clustering=apply_advanced_clustering,
+        report_mode=report_mode
+    )
+
+    coords, bonds, atom_labels, atoms_dist_df = build_atom_descriptors(
+        mol3d.get_relevant_atoms(),
+        mol3d.get_relevant_bond_indices()
+    )
+
+    if show_plots:
+        # Filename encodes whether advanced clustering was applied — useful
+        # for keeping baseline vs corrected figures side by side
+        suffix = "_advanced" if apply_advanced_clustering else "_baseline"
+        fig_dir = Path("results") / "ellipsoid_figs"
+        fig_dir.mkdir(parents=True, exist_ok=True)
+        save_path = fig_dir / f"{mol3d.get_name()}{suffix}_ellipsoid.jpg"
+        ellipsoid.plot_with_atoms(
+            molecule=mol3d,
+            labels=atom_labels,
+            save_path=str(save_path),
+            plot_ellipsoid=plot_ellipsoid,
+            color_all_atoms_same=False
+        )
+        mol3d.plot_atoms_by_persistence(mode="score")
+
+    print_mol_descriptors(mol3d, ellipsoid)
+    return mol3d, ellipsoid, atoms_dist_df
 
 
-    ###     Build dataframe for atom descriptors
-    coords, bonds, atom_labels, atoms_dist_df = build_atom_descriptors(mol3d.get_relevant_atoms(), mol3d.get_relevant_bond_indices())
+# ═══════════════════════════════════════════════════════════════════════════════
+#   MAIN — COMMAND LINE ENTRY
+# ═══════════════════════════════════════════════════════════════════════════════
 
-    
-    ##      Plot: Ellipsoid and atoms
-    # ellipsoid.plot_with_atoms(coords, bonds=bonds, labels=atom_labels)
-    ellipsoid.plot_with_atoms(molecule=mol3d, 
-                              labels=atom_labels, 
-                              save_path = f"results\ellipsoid_figs\{mol3d.get_name()}_ellipsoid.jpg", 
-                              plot_ellipsoid=True, 
-                              color_all_atoms_same = False)
+if __name__ == "__main__":
+    import argparse
 
-    ##      Plot: Atoms with persistence
-    mol3d.plot_atoms_by_persistence(mode="score")
+    parser = argparse.ArgumentParser(
+        description="Run cage-molecule corner detection on a given SDF file."
+    )
+    parser.add_argument(
+        "sdf_path",
+        help="Path to the SDF file to analyze."
+    )
+    parser.add_argument(
+        "--eps",
+        type=float,
+        default=None,
+        help="Clustering eps (passed through clustering_params). "
+             "Omit to let the clustering strategy auto-determine it."
+    )
+    parser.add_argument(
+        "--min-samples",
+        type=int,
+        default=None,
+        help="Clustering min_samples (passed through clustering_params)."
+    )
+    parser.add_argument(
+        "--strategy",
+        default="euclidean",
+        choices=["euclidean", "spherical"],
+        help="Clustering strategy (default: euclidean)"
+    )
+    parser.add_argument(
+        "--no-plots",
+        action="store_true",
+        help="Skip generating plots"
+    )
+    parser.add_argument(
+        "--no-persistence",
+        action="store_true",
+        help="Disable persistence computation"
+    )
+    parser.add_argument(
+        "--no-advanced-clustering",
+        action="store_true",
+        help="Skip Stage 1 and Stage 2 corrections. Leaves raw DBSCAN clusters. "
+             "Useful for generating baseline figures for before/after comparison."
+    )
+    parser.add_argument(
+        "--report",
+        choices=["full", "compact", "none"],
+        default="full",
+        help="Verbosity of the correction report. Default 'full'."
+    )
+    parser.add_argument(
+        "--no-ellipsoid",
+        action="store_true",
+        help="Skip drawing the fitted ellipsoid on the plot. "
+             "Atoms and bonds are still shown."
+    )
+    args = parser.parse_args()
 
-    ###     Compute and print descriptors
-    print_mol_descriptors(mol3d)
-    
+    clustering_params = {}
+    if args.eps is not None:
+        clustering_params["eps"] = args.eps
+    if args.min_samples is not None:
+        clustering_params["min_samples"] = args.min_samples
 
-
-    
-
+    run_molecule(
+        args.sdf_path,
+        clustering_params=clustering_params,
+        strategy=args.strategy,
+        use_persistence=not args.no_persistence,
+        show_plots=not args.no_plots,
+        apply_advanced_clustering=not args.no_advanced_clustering,
+        report_mode=args.report,
+        plot_ellipsoid=not args.no_ellipsoid
+    )

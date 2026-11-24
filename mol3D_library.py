@@ -2,6 +2,10 @@ import os
 import re
 import pandas as pd
 import warnings
+import logging
+
+from rdkit import RDLogger
+
 from mol3D_io import list_sdf_files, load_sdf
 from mol3D_molecule import Molecule3D
 
@@ -50,47 +54,6 @@ class MolecularLibrary:
     #####       NAME CLEANING METHODS       #####
     #-------------------------------------------#
 
-     # ###
-    # def _add_clean_names_to_porosity_df(self):
-    #     """
-    #     Add clean_name column to porosity dataframe.
-    #     """
-
-    #     if self.df_porosity is None:
-    #         return
-
-    #     # Adjust this if your ID column has another name
-    #     if "molecule" not in self.df_porosity.columns:
-    #         raise ValueError("Porosity dataframe must contain a 'molecule' column.")
-
-    #     self.df_porosity["clean_name"] = self.df_porosity["molecule"].apply(
-    #         self._clean_molecule_name
-    #     )
-
-    # ###
-    # def _clean_molecule_name(self, name):
-    #     """
-    #     Clean molecule identifier from path / extension / component suffix.
-
-    #     Examples
-    #     --------
-    #     '/path/to/7201487_0.sdf' -> '7201487'
-    #     '7201487_0'              -> '7201487'
-    #     '7201487.sdf'            -> '7201487'
-    #     """
-
-    #     name = str(name).strip()
-
-    #     # Remove path
-    #     name = os.path.basename(name)
-
-    #     # Remove extension
-    #     name = os.path.splitext(name)[0]
-
-    #     # Remove trailing component suffix: _0, _1, _23, etc.
-    #     name = re.sub(r"_\d+$", "", name)
-
-    #     return name
 
     ###
     def _add_clean_names_to_porosity_df(self):
@@ -149,56 +112,6 @@ class MolecularLibrary:
     #####       MAIN ALGORITHM METHODS      #####
     #-------------------------------------------#
 
-    ###
-    # def _get_clustering_params_from_porosity(self, sdf_name):
-    #     """
-    #     Generate clustering parameters based on porosity data (LCD).
-
-    #     Parameters
-    #     ----------
-    #     sdf_name : str
-    #         Filename or path of the SDF file. If a bare filename is given
-    #         (no directory component), it is resolved against self.folder.
-    #         The molecule identifier used for lookup is read from the file's
-    #         internal header (first line), NOT derived from the filename —
-    #         file renames don't affect matching.
-
-    #     Returns
-    #     -------
-    #     dict
-    #         Clustering parameters: {"eps": float, "min_samples": int}
-    #     """
-    #     default_params = {"eps": 2.0, "min_samples": 1}
-    #     if self.df_porosity is None:
-    #         return default_params
-
-    #     sdf_path = sdf_name
-    #     if not os.path.isabs(sdf_path) and not os.path.dirname(sdf_path):
-    #         sdf_path = os.path.join(self.folder, sdf_name)
-
-    #     if not os.path.isfile(sdf_path):
-    #         raise FileNotFoundError(
-    #             f"Could not locate SDF file '{sdf_name}' — tried '{sdf_path}'. "
-    #             f"Check that self.folder is set correctly (currently: {self.folder!r})."
-    #         )
-
-    #     title = self._read_sdf_title(sdf_path)
-    #     clean_name = self._clean_molecule_name(title)
-
-    #     row = self.df_porosity[self.df_porosity["clean_name"] == clean_name]
-    #     if row.empty:
-    #         return default_params
-
-    #     lcd = row.iloc[0]["LCD"]
-    #     if pd.isna(lcd):
-    #         return default_params
-
-    #     return {
-    #         "eps": float(lcd) / 2.0,
-    #         "min_samples": 1
-    #     }
-
-
 
     def _get_clustering_params_from_porosity(self, sdf_name):
         """
@@ -247,66 +160,156 @@ class MolecularLibrary:
 
         return [mols]
 
+    # def process_library(self):
+    #     """
+    #     MAIN METHOD FOR THIS CLASS
+
+    #     """
+    #     sdf_files = list_sdf_files(self.folder)
+
+    #     ###     Iterate over molecules
+    #     counter = 0
+    #     for fname in sdf_files:
+
+    #         if counter%1000 == 0:
+    #             print(f"Processed {counter} molecules")
+    #         counter += 1
+
+    #         # print(f"Processing {fname}...")
+
+
+    #         ##      Load single molecule with failsafe
+    #         mols = load_sdf(os.path.join(self.folder, fname))
+    #         mols = self._ensure_iterable_mols(mols)
+            
+    #         if not mols:
+    #             continue
+    #         mol = mols[0]
+    #         mol3d = Molecule3D(mol)                     #   Molecule object
+
+    #         ##      Corner detection algorithm
+    #         clustering_params = self._get_clustering_params_from_porosity(fname)
+
+    #         ellipsoid = mol3d.detect_corners(clustering_strategy = self.get_clustering_strategy(),
+    #                                          clustering_params=clustering_params,
+    #                                          use_persistence=self.get_use_persistence(),
+    #                                          persistence_params = self.get_persistence_params(),
+    #                                          report_mode=self.report_mode, 
+    #                                          apply_advanced_clustering=self.apply_advanced_clustering)
+
+    #         if ellipsoid is None:
+    #             print(f"Ellipsoid fitting failed for {fname}, skipping.")
+    #             continue
+
+    #         ##      Descriptor calculation and row construction
+    #         descriptors = mol3d.descriptors
+    #         entry = {
+    #             "molecule": fname[:-4],
+    #             "corners": descriptors.number_of_corners(),
+    #             "elongation_1_3": descriptors.molecular_elongation(ellipsoid),
+    #             "elongation_1_2": descriptors.molecular_elongation_flat(ellipsoid),
+    #             "corner_cardinality_max": descriptors.corner_cardinality_max(),
+    #             "corner_cardinality_avg": descriptors.corner_cardinality_avg(),
+    #             "corner_weight_max": descriptors.corner_weight_max(),
+    #             "corner_weight_avg": descriptors.corner_weight_avg(),
+    #             "relative_corner_weight": descriptors.relative_corner_weight(),
+    #             "max_internal_distance": descriptors.max_internal_distance(),
+    #             "max_external_distance": descriptors.max_external_distance(),
+    #             "internal_external_ratio": descriptors.external_internal_distance_ratio(),
+    #             "corner_atom_count_variance": descriptors.corner_atom_count_variance(),
+    #             "corner_mass_variance": descriptors.corner_mass_variance()
+    #         }
+    #         self.results.append(entry)
+
+    #     ###     Tabular data storage
+    #     df = pd.DataFrame(self.results)
+    #     df.to_csv(os.path.join(self.folder, "molecular_descriptors.csv"), index=False)
+    #     return df
+    
     def process_library(self):
         """
         MAIN METHOD FOR THIS CLASS
-
         """
         sdf_files = list_sdf_files(self.folder)
 
         ###     Iterate over molecules
-        for fname in sdf_files:
-            print(f"Processing {fname}...")
+        counter = 0
+        self.failed = []   # <-- NEW: collect (filename, reason) for anything that crashes
 
+        for fname in sdf_files:
+
+            if counter % 1000 == 0:
+                print(f"Processed {counter} molecules")
+            counter += 1
 
             ##      Load single molecule with failsafe
             mols = load_sdf(os.path.join(self.folder, fname))
             mols = self._ensure_iterable_mols(mols)
-            
+
             if not mols:
                 continue
             mol = mols[0]
-            mol3d = Molecule3D(mol)                     #   Molecule object
 
-            ##      Corner detection algorithm
-            
-            clustering_params = self._get_clustering_params_from_porosity(fname)
-            print(clustering_params)
+            ###     Main execution, protected against RDKit failure modes
+            try:
+                mol3d = Molecule3D(mol)                     #   Molecule object
 
-            ellipsoid = mol3d.detect_corners(clustering_strategy = self.get_clustering_strategy(),
-                                             clustering_params=clustering_params,
-                                             use_persistence=self.get_use_persistence(),
-                                             persistence_params = self.get_persistence_params(),
-                                             report_mode=self.report_mode, 
-                                             apply_advanced_clustering=self.apply_advanced_clustering)
+                ##      Corner detection algorithm
+                clustering_params = self._get_clustering_params_from_porosity(fname)
 
-            if ellipsoid is None:
-                print(f"Ellipsoid fitting failed for {fname}, skipping.")
+                ellipsoid = mol3d.detect_corners(clustering_strategy=self.get_clustering_strategy(),
+                                                clustering_params=clustering_params,
+                                                use_persistence=self.get_use_persistence(),
+                                                persistence_params=self.get_persistence_params(),
+                                                report_mode=self.report_mode,
+                                                apply_advanced_clustering=self.apply_advanced_clustering)
+
+                if ellipsoid is None:
+                    print(f"Ellipsoid fitting failed for {fname}, skipping.")
+                    self.failed.append((fname, "ellipsoid fitting returned None"))
+                    continue
+
+                ##      Descriptor calculation and row construction
+                descriptors = mol3d.descriptors
+                entry = {
+                    "molecule": fname[:-4],
+                    "corners": descriptors.number_of_corners(),
+                    "elongation_1_3": descriptors.molecular_elongation(ellipsoid),
+                    "elongation_1_2": descriptors.molecular_elongation_flat(ellipsoid),
+                    "corner_cardinality_max": descriptors.corner_cardinality_max(),
+                    "corner_cardinality_avg": descriptors.corner_cardinality_avg(),
+                    "corner_weight_max": descriptors.corner_weight_max(),
+                    "corner_weight_avg": descriptors.corner_weight_avg(),
+                    "relative_corner_weight": descriptors.relative_corner_weight(),
+                    "max_internal_distance": descriptors.max_internal_distance(),
+                    "max_external_distance": descriptors.max_external_distance(),
+                    "internal_external_ratio": descriptors.external_internal_distance_ratio(),
+                    "corner_atom_count_variance": descriptors.corner_atom_count_variance(),
+                    "corner_mass_variance": descriptors.corner_mass_variance()
+                }
+                self.results.append(entry)
+
+            except Exception as e:
+                # Catches the RDKit "Maximum BFS search size exceeded" case (and
+                # anything else pathological) without losing the rest of the run.
+                print(f"[SKIP] {fname}: {e}")
+                self.failed.append((fname, str(e)))
                 continue
-
-            ##      Descriptor calculation and row construction
-            descriptors = mol3d.descriptors
-            entry = {
-                "molecule": fname[:-4],
-                "corners": descriptors.number_of_corners(),
-                "elongation_1_3": descriptors.molecular_elongation(ellipsoid),
-                "elongation_1_2": descriptors.molecular_elongation_flat(ellipsoid),
-                "corner_cardinality_max": descriptors.corner_cardinality_max(),
-                "corner_cardinality_avg": descriptors.corner_cardinality_avg(),
-                "corner_weight_max": descriptors.corner_weight_max(),
-                "corner_weight_avg": descriptors.corner_weight_avg(),
-                "relative_corner_weight": descriptors.relative_corner_weight(),
-                "max_internal_distance": descriptors.max_internal_distance(),
-                "max_external_distance": descriptors.max_external_distance(),
-                "internal_external_ratio": descriptors.external_internal_distance_ratio()
-            }
-            self.results.append(entry)
 
         ###     Tabular data storage
         df = pd.DataFrame(self.results)
         df.to_csv(os.path.join(self.folder, "molecular_descriptors.csv"), index=False)
+
+        # --- NEW: write out the failure list alongside the results, so the
+        # "harder to characterize" count for the paper comes straight from this run
+        if self.failed:
+            failed_df = pd.DataFrame(self.failed, columns=["molecule", "reason"])
+            failed_df.to_csv(os.path.join(self.folder, "molecular_descriptors_failed.csv"), index=False)
+            print(f"\n{len(self.failed)} structure(s) failed and were skipped "
+                f"(see molecular_descriptors_failed.csv).")
+
         return df
-    
+
     #-------------------------------------#
     #####     GETTERS AND SETTERS     #####
     #-------------------------------------#
@@ -433,7 +436,7 @@ if __name__ == "__main__":
     )
 
     parser.add_argument(
-        "--report",
+        "--AC-report",
         choices=["full", "compact", "none"],
         default="full",
         help="Verbosity of per-molecule report. 'none' silences everything, "
@@ -441,8 +444,17 @@ if __name__ == "__main__":
             "'full' shows the full diagnostic trace."
     )
 
+    parser.add_argument(
+        "--warnings",
+        choices=["show", "hide", "file"],
+        default="show",
+        help="How to handle warnings. 'show' prints to stderr (default), "
+            "'hide' suppresses entirely, 'file' writes to warnings.log."
+    )
+
     args = parser.parse_args()
 
+    ###      USAGE OF POROSITY DATA
     if args.porosity is not None and args.eps is not None:        
         warnings.warn(
             "Both --porosity and --eps were provided. --porosity takes precedence; "
@@ -452,6 +464,7 @@ if __name__ == "__main__":
     else:
         resolved_default_eps = args.eps    # may be None → auto from molecular radius
 
+    ###      PERSISTENCE OPTIONS
     if args.no_persistence:
         use_persistence = False
     elif args.use_persistence:
@@ -465,6 +478,26 @@ if __name__ == "__main__":
         "mode": args.persistence_mode,
     }
 
+    ###     ADJUSTING WARNING MODE
+
+
+
+    if args.warnings == "hide":
+        warnings.filterwarnings("ignore")
+        RDLogger.DisableLog("rdApp.*")   # was "rdApp.warning" -- also silences rdApp.error
+    elif args.warnings == "file":
+        RDLogger.DisableLog("rdApp.*")  # same fix here
+        logging.captureWarnings(True)
+        warn_logger  = logging.getLogger("py.warnings")
+        warn_handler = logging.FileHandler("warnings.log", mode="w", encoding="utf-8")
+        warn_handler.setFormatter(logging.Formatter(
+            "%(asctime)s - %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
+        ))
+        warn_logger.addHandler(warn_handler)
+        warn_logger.propagate = False
+
+    ###     LOAD AND PROCESS THE MOLECULAR LIBRARY
+
     lib = MolecularLibrary(
         folder_path=args.folder,
         use_persistence=use_persistence,
@@ -474,16 +507,8 @@ if __name__ == "__main__":
         default_eps=resolved_default_eps,
         default_min_samples=args.min_samples,
         apply_advanced_clustering=not args.no_advanced_clustering,
-        report_mode=args.report,
+        report_mode=args.AC_report,
     )
-
-    # lib = MolecularLibrary(
-    #     folder_path=args.folder,
-    #     use_persistence=use_persistence,
-    #     persistence_params=persistence_params,
-    #     path_df_porosity=args.porosity,
-    #     clustering_strategy=args.clustering_strategy,
-    # )
 
     df = lib.process_library()
 

@@ -29,6 +29,7 @@ TEST_CASES = [
     {"test_id": "test_01", "name": "tetrahedron_pseudo",
      "path":   "data/Cage_molecules_shape_50/4100638_0_tetrahedron.sdf",
      "params": {"eps": 3.4, "min_samples": 1},
+    #  "params": {"eps": 20, "min_samples": 1},
      "note":   "Pseudo-tetrahedron"},
 
     {"test_id": "test_02", "name": "triangle_sandwich",
@@ -127,10 +128,10 @@ TEST_CASES = [
      "params": {"eps": 1.3, "min_samples": 1},
      "note":   "Perfect!"},
 
-    # {"test_id": "test_20", "name": "cube",                                # Duplicate of Case 03
-    #  "path":   "data/Cage_molecules_shape_50/102211775_cube.sdf",
-    #  "params": {"eps": 1.75, "min_samples": 1},
-    #  "note":   "Perfect!"},
+    {"test_id": "test_20", "name": "cod_4326007_0",
+     "path":   "data/Cage_molecules_shape_20_round2/4326007_0.sdf",
+     "params": {},
+     "note":   "LCD = 1.30, NW = 3 (from repository descriptor scan)"},
 
     {"test_id": "test_21", "name": "belt_circle_degenerate",
      "path":   "data/Cage_molecules_shape_50/102218044_belt_circle.sdf",
@@ -169,22 +170,21 @@ TEST_CASES = [
      "params": {"eps": 2.9, "min_samples": 1},
      "note":   "Perfect!"},
 
-    # {"test_id": "test_28", "name": "prism_extended",                              # Duplicate of 06
-    #  "path":   "data/Cage_molecules_shape_50/16148678_prism.sdf",
-    #  "params": {"eps": 2.0, "min_samples": 1},
-    #  "note":   "EPS=2.0 still some strange cases; EPS=2.8 too aggressive. "
-    #           "Joints protrude towards cavity — not found. "
-    #           "Persistence may fix some weird cases"},
+    {"test_id": "test_28", "name": "belt_pentagon_71573529",
+     "path":   "data/Cage_molecules_shape_50/71573529_belt_pentagon.sdf",
+     "params": {"eps": 2.0, "min_samples": 1},
+     "note":   "LCD_HA = 2.68"},
+
 
     {"test_id": "test_29", "name": "belt_square_topology",
      "path":   "data/Cage_molecules_shape_50/235007_belt_square.sdf",
      "params": {"eps": 2.0, "min_samples": 1},
      "note":   "EPS=2.8 fixes. Needs topology/cluster combination to fully work"},
 
-    # {"test_id": "test_30", "name": "orthohedron_degenerate",                          # Duplicate of 11
-    #  "path":   "data/Cage_molecules_shape_50/4020320_0_ortohedron.sdf",
-    #  "params": {"eps": 2.95, "min_samples": 1},
-    #  "note":   "Well-known degenerate case (duplicate of test_11 for reference)"},
+    {"test_id": "test_30", "name": "cup_60055778",
+     "path":   "data/Cage_molecules_shape_50/60055778_cup.sdf",
+     "params": {"eps": 2.0, "min_samples": 1},
+     "note":   "LCD_HA = 1.69"},
 
     {"test_id": "test_31", "name": "disk_lcd_issue",
      "path":   "data/Cage_molecules_shape_50/4108165_0_disk.sdf",
@@ -246,15 +246,111 @@ TEST_CASES = [
      "params": {"eps": 2.0, "min_samples": 1},
      "note":   "LCD_HA = 1.81"},
 
-    {"test_id": "test_43", "name": "cup_60055778",
-     "path":   "data/Cage_molecules_shape_50/60055778_cup.sdf",
-     "params": {"eps": 2.0, "min_samples": 1},
-     "note":   "LCD_HA = 1.69"},
 
-    {"test_id": "test_44", "name": "belt_pentagon_71573529",
-     "path":   "data/Cage_molecules_shape_50/71573529_belt_pentagon.sdf",
-     "params": {"eps": 2.0, "min_samples": 1},
-     "note":   "LCD_HA = 2.68"}
+    # ── Test Round 2 ───────────────────────────────────────────────     
+
+    {"test_id": "test_43", "name": "cod_4123751_0",
+     "path":   "data/Cage_molecules_shape_20_round2/4123751_0.sdf",
+     "params": {},
+     "note":   "LCD = 7.22, NW = 4 (from repository descriptor scan)"},         #   PERFECT
+
+    {"test_id": "test_44", "name": "cod_7116438_0",
+     "path":   "data/Cage_molecules_shape_20_round2/7116438_0.sdf",
+     "params": {},
+     "note":   "LCD = 4.78, NW = 4 (from repository descriptor scan)"},         #   PERFECT
+
+    {"test_id": "test_45", "name": "cod_4343104_0",
+     "path":   "data/Cage_molecules_shape_20_round2/4343104_0.sdf",
+     "params": {},
+     "note":   "LCD = 6.18, NW = 4 (from repository descriptor scan)"},         #   PERFECT
+
+    {"test_id": "test_46", "name": "cod_4026798_0",
+     "path":   "data/Cage_molecules_shape_20_round2/4026798_0.sdf",
+     "params": {},
+     "note":   "LCD = 1.32, NW = 3 (from repository descriptor scan)"},         #   NOISE PUSHES CLUSTER SPLITTING INTO 9 CLUSTERS INSTEAD OF "BIG 3"
+
+    {"test_id": "test_47", "name": "cod_7703367_0",
+     "path":   "data/Cage_molecules_shape_20_round2/7703367_0.sdf",
+     "params": {},
+     "note":   "LCD = 1.32, NW = 3 (from repository descriptor scan)"},         #   VERY NOISY CAGE
+
+    {"test_id": "test_48", "name": "cod_7106443_0",
+     "path":   "data/Cage_molecules_shape_20_round2/7106443_0.sdf",
+     "params": {},
+     "note":   "LCD = 1.64, NW = 3 (from repository descriptor scan)"},         #   NOISY CAGE BUT CLUSTERS MAKE SENSE VISUALLY (UNIDENTIFIABLE OTHERWISE)
+
+    {"test_id": "test_49", "name": "cod_1555606_0",
+     "path":   "data/Cage_molecules_shape_20_round2/1555606_0.sdf",
+     "params": {},
+     "note":   "LCD = 2.05, NW = 3 (from repository descriptor scan)"},         #    ELLIPSOID LETS SOME KEY CORNER ATOMS INSIDE (4 CLUSTERS INSTEAD OF 3) 
+
+    {"test_id": "test_50", "name": "cod_1570865_0",
+     "path":   "data/Cage_molecules_shape_20_round2/1570865_0.sdf",
+     "params": {},
+     "note":   "LCD = 5.40, NW = 6 (from repository descriptor scan)"},         #   PERFECT
+
+    {"test_id": "test_51", "name": "cod_4518898_0",
+     "path":   "data/Cage_molecules_shape_20_round2/4518898_0.sdf",
+     "params": {},
+     "note":   "LCD = 2.46, NW = 3 (from repository descriptor scan)"},         #   NOISY CAGE (BUT THE RESULTS MAKE SENSE)
+
+    {"test_id": "test_52", "name": "cod_1517529_0",
+     "path":   "data/Cage_molecules_shape_20_round2/1517529_0.sdf",
+     "params": {},
+     "note":   "LCD = 2.53, NW = 4 (from repository descriptor scan)"},         #   NOISY CAGE (BUT THE RESULTS MAKE SENSE)
+
+    {"test_id": "test_53", "name": "cod_4100632_0",
+     "path":   "data/Cage_molecules_shape_20_round2/4100632_0.sdf",
+     "params": {},
+     "note":   "LCD = 5.27, NW = 3 (from repository descriptor scan)"},         #   PERFECT     (SIMILAR TO 4100638 - BUT 1 "EDGE" IS MISSING)
+
+    {"test_id": "test_54", "name": "cod_7108561_0",
+     "path":   "data/Cage_molecules_shape_20_round2/7108561_0.sdf",
+     "params": {},
+     "note":   "LCD = 3.40, NW = 3 (from repository descriptor scan)"},         #   PERFECT
+
+    {"test_id": "test_56", "name": "cod_7102204_0",
+     "path":   "data/Cage_molecules_shape_20_round2/7102204_0.sdf",
+     "params": {},
+     "note":   "LCD = 4.25, NW = 4 (from repository descriptor scan)"},         #   PERFECT
+
+
+
+
+
+    # ── Noisy cases (not considered in the analysis) ───────────────────────────────────────────────
+
+    {"test_id": "test_60", "name": "cod_7116068_0",
+     "path":   "data/Cage_molecules_shape_20_round2/7116068_0.sdf",
+     "params": {},
+     "note":   "LCD = 3.69, NW = 3 (from repository descriptor scan)."},        #   EXTREMELY NOISY CAGE
+
+    {"test_id": "test_61", "name": "cod_4511623_0",
+     "path":   "data/Cage_molecules_shape_20_round2/4511623_0.sdf",
+     "params": {},
+     "note":   "LCD = 6.41, NW = 7 (from repository descriptor scan)"},         #   VERY NOISY CAGE BUT RESULTS SEEM REASONABLE (HARD TO QUANTIFY)
+
+    {"test_id": "test_62", "name": "cod_4117342_0",
+     "path":   "data/Cage_molecules_shape_20_round2/4117342_0.sdf",
+     "params": {},
+     "note":   "LCD = 2.24, NW = 3 (from repository descriptor scan)"},         #   COMPLICATED CASE (HARD TO CLASSIFY MANUALLY)
+
+     
+    {"test_id": "test_63", "name": "cod_7108822_0",
+     "path":   "data/Cage_molecules_shape_20_round2/7108822_0.sdf",
+     "params": {},
+     "note":   "LCD = 3.10, NW = 5 (from repository descriptor scan)"},         #   VERY NOISY CAGE (HARD TO CLASSIFY MANUALLY)
+
+    {"test_id": "test_64", "name": "cod_4100639_0",
+     "path":   "data/Cage_molecules_shape_20_round2/4100639_0.sdf",
+     "params": {},
+     "note":   "LCD = 6.69, NW = 4 (from repository descriptor scan)"},         #   PERFECT     (EXCESSIVELY SIMILAR TO 4100638)
+
+
+    {"test_id": "test_70", "name": "cod_7201492_0",
+     "path":   "data/Cage_molecules_shape_20_round2/7201492_0.sdf",
+     "params": {},
+     "note":   "LCD = 9.74, NW = 14 (from repository descriptor scan)"}         #   TODO: CODE CRASHES HERE!!!!
 
     # ── Add new cases here ───────────────────────────────────────────────
 ]
@@ -293,35 +389,39 @@ def find_case(key):
 ###
 def print_mol_descriptors(mol3d, ellipsoid):
     descriptor_table = pd.DataFrame({
-        "Descriptor": [
-            "Corners",
-            "Flat elongation",
-            "Elongation",
-            "Corner regularity",
-            "Corner cardinality (max)",
-            "Corner cardinality (avg)",
-            "Corner weight (max)",
-            "Corner weight (avg)",
-            "Relative corner weight",
-            "Maximum external distance",
-            "Maximum internal distance",
-            "External/internal distance ratio"
-        ],
-        "Value": [
-            mol3d.descriptors.number_of_corners(),
-            mol3d.descriptors.molecular_elongation_flat(ellipsoid),     # 1st vs 2nd radii
-            mol3d.descriptors.molecular_elongation(ellipsoid),
-            mol3d.descriptors.corner_regularity(),
-            mol3d.descriptors.corner_cardinality_max(),
-            mol3d.descriptors.corner_cardinality_avg(),
-            mol3d.descriptors.corner_weight_max(),
-            mol3d.descriptors.corner_weight_avg(),
-            mol3d.descriptors.relative_corner_weight(),
-            mol3d.descriptors.max_external_distance(),
-            mol3d.descriptors.max_internal_distance(),
-            mol3d.descriptors.external_internal_distance_ratio()
-        ]
-    })
+            "Descriptor": [
+                "Corners",
+                "Flat elongation",
+                "Elongation",
+                "Corner regularity",
+                "Corner cardinality (max)",
+                "Corner cardinality (avg)",
+                "Corner weight (max)",
+                "Corner weight (avg)",
+                "Relative corner weight",
+                "Maximum external distance",
+                "Maximum internal distance",
+                "External/internal distance ratio", 
+                "Corner atom count variance",   
+                "Corner mass variance"          
+            ],
+            "Value": [
+                mol3d.descriptors.number_of_corners(),
+                mol3d.descriptors.molecular_elongation_flat(ellipsoid),     # 1st vs 2nd radii
+                mol3d.descriptors.molecular_elongation(ellipsoid),
+                mol3d.descriptors.corner_regularity(),
+                mol3d.descriptors.corner_cardinality_max(),
+                mol3d.descriptors.corner_cardinality_avg(),
+                mol3d.descriptors.corner_weight_max(),
+                mol3d.descriptors.corner_weight_avg(),
+                mol3d.descriptors.relative_corner_weight(),
+                mol3d.descriptors.max_external_distance(),
+                mol3d.descriptors.max_internal_distance(),
+                mol3d.descriptors.external_internal_distance_ratio(),
+                mol3d.descriptors.corner_atom_count_variance(),   
+                mol3d.descriptors.corner_mass_variance()          
+            ]
+        })
 
     print("\nMolecular descriptors")
     print(descriptor_table.to_string(index=False))
@@ -386,11 +486,22 @@ def ensure_iterable_mols(mols):
 #   RUN A SINGLE CASE
 # ═══════════════════════════════════════════════════════════════════════════════
 
+
 def run_case(key, strategy="euclidean", use_persistence=True,
-             persistence_params=None, show_plots=True):
+             persistence_params=None, show_plots=True,
+             apply_advanced_clustering=True, report_mode="full",
+             plot_ellipsoid=True):
     """
     Loads a test case by test_id, name, or SDF basename and runs the full
     corner detection pipeline.
+
+    Parameters
+    ----------
+    apply_advanced_clustering : bool
+        If False, Stage 1 (split correction) and Stage 2 (weak cluster
+        correction) are skipped. Useful for baseline / before-after figures.
+    report_mode : {'full', 'compact', 'none'}
+        Verbosity of the correction report.
     """
     case = find_case(key)
 
@@ -398,8 +509,10 @@ def run_case(key, strategy="euclidean", use_persistence=True,
     print(f"  [{case['test_id']}] {case['name']}")
     if case.get("note"):
         print(f"  {case['note']}")
-    print(f"  path   : {case['path']}")
-    print(f"  params : {case['params']}")
+    print(f"  path                      : {case['path']}")
+    print(f"  params                    : {case['params']}")
+    print(f"  apply_advanced_clustering : {apply_advanced_clustering}")
+    print(f"  report_mode               : {report_mode}")
     print("═" * 60)
 
     if persistence_params is None:
@@ -419,7 +532,9 @@ def run_case(key, strategy="euclidean", use_persistence=True,
         clustering_params=case["params"],
         use_persistence=use_persistence,
         persistence_params=persistence_params,
-        recluster_distance_threshold_factor=0.3
+        recluster_distance_threshold_factor=0.3,
+        apply_advanced_clustering=apply_advanced_clustering,
+        report_mode=report_mode
     )
 
     coords, bonds, atom_labels, atoms_dist_df = build_atom_descriptors(
@@ -428,17 +543,74 @@ def run_case(key, strategy="euclidean", use_persistence=True,
     )
 
     if show_plots:
+        # Filename encodes whether advanced clustering was applied — useful
+        # for keeping baseline vs corrected figures side by side
+        suffix = "_advanced" if apply_advanced_clustering else "_baseline"
         ellipsoid.plot_with_atoms(
             molecule=mol3d,
             labels=atom_labels,
-            save_path=f"results/ellipsoid_figs/{mol3d.get_name()}_ellipsoid.jpg",
-            plot_ellipsoid=True,
+            save_path=f"results/ellipsoid_figs/{mol3d.get_name()}{suffix}_ellipsoid.jpg",
+            plot_ellipsoid=plot_ellipsoid,
             color_all_atoms_same=False
         )
         mol3d.plot_atoms_by_persistence(mode="score")
 
     print_mol_descriptors(mol3d, ellipsoid)
     return mol3d, ellipsoid, atoms_dist_df
+
+# def run_case(key, strategy="euclidean", use_persistence=True,
+#              persistence_params=None, show_plots=True):
+#     """
+#     Loads a test case by test_id, name, or SDF basename and runs the full
+#     corner detection pipeline.
+#     """
+#     case = find_case(key)
+
+#     print("\n" + "═" * 60)
+#     print(f"  [{case['test_id']}] {case['name']}")
+#     if case.get("note"):
+#         print(f"  {case['note']}")
+#     print(f"  path   : {case['path']}")
+#     print(f"  params : {case['params']}")
+#     print("═" * 60)
+
+#     if persistence_params is None:
+#         persistence_params = {
+#             "alpha_values": [1.00, 1.02, 1.04, 1.06, 1.08, 1.10],
+#             "only_current_outside": True,
+#             "mode": "discrete"
+#         }
+
+#     mols  = ensure_iterable_mols(load_sdf(case["path"],
+#                                           removeHs=False, sanitize=False))
+#     mol   = mols[0]
+#     mol3d = Molecule3D(mol)
+
+#     ellipsoid = mol3d.detect_corners(
+#         clustering_strategy=strategy,
+#         clustering_params=case["params"],
+#         use_persistence=use_persistence,
+#         persistence_params=persistence_params,
+#         recluster_distance_threshold_factor=0.3
+#     )
+
+#     coords, bonds, atom_labels, atoms_dist_df = build_atom_descriptors(
+#         mol3d.get_relevant_atoms(),
+#         mol3d.get_relevant_bond_indices()
+#     )
+
+#     if show_plots:
+#         ellipsoid.plot_with_atoms(
+#             molecule=mol3d,
+#             labels=atom_labels,
+#             save_path=f"results/ellipsoid_figs/{mol3d.get_name()}_ellipsoid.jpg",
+#             plot_ellipsoid=True,
+#             color_all_atoms_same=False
+#         )
+#         mol3d.plot_atoms_by_persistence(mode="score")
+
+#     print_mol_descriptors(mol3d, ellipsoid)
+#     return mol3d, ellipsoid, atoms_dist_df
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -475,6 +647,24 @@ if __name__ == "__main__":
         action="store_true",
         help="Disable persistence computation"
     )
+    parser.add_argument(
+        "--no-advanced-clustering",
+        action="store_true",
+        help="Skip Stage 1 and Stage 2 corrections. Leaves raw DBSCAN clusters. "
+            "Useful for generating baseline figures for before/after comparison."
+    )
+    parser.add_argument(
+        "--report",
+        choices=["full", "compact", "none"],
+        default="full",
+        help="Verbosity of the correction report. Default 'full'."
+    )
+    parser.add_argument(
+        "--no-ellipsoid",
+        action="store_true",
+        help="Skip drawing the fitted ellipsoid on the plot. "
+            "Atoms and bonds are still shown."
+    )
     args = parser.parse_args()
 
     if args.case is None:
@@ -488,5 +678,8 @@ if __name__ == "__main__":
             args.case,
             strategy=args.strategy,
             use_persistence=not args.no_persistence,
-            show_plots=not args.no_plots
+            show_plots=not args.no_plots,
+            apply_advanced_clustering=not args.no_advanced_clustering,
+            report_mode=args.report,    
+            plot_ellipsoid=not args.no_ellipsoid
         )

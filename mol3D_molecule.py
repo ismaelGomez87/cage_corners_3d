@@ -6,8 +6,8 @@ from collections import defaultdict
 
 from mol3D_descriptors import MoleculeDescriptors
 from mol3D_geometry import Ellipsoid
-from mol3D_clustering_v2 import ClusterCollection
-from mol3D_clustering_old import cluster_external_atoms
+from mol3D_clustering import ClusterCollection
+# from old.mol3D_clustering_old import cluster_external_atoms
 
 
 
@@ -137,11 +137,13 @@ class Molecule3D:
         self._relevant_atoms = self._select_relevant_atoms(use_heavy_atoms_only)
         self.set_relevant_bonds()
 
-        ###     Molecular radius
+        ##     Molecular radius
         self._molecular_radius = None
 
-        # print("Number of relevant bonds: ",  len(self.get_relevant_bond_indices()))
+        ##      Corner clusters
+        self._cluster_collection = None
 
+        ##      Molecular descriptors
         self.descriptors = MoleculeDescriptors(self)
 
     ###
@@ -260,7 +262,8 @@ class Molecule3D:
         collection.run_correction(apply_advanced=apply_advanced_clustering)
         collection.sync_atom_labels()
 
-        print(collection.report)
+        self._cluster_collection = collection   #   store the cluster collection
+
         # self.reclassify_weak_corners(distance_threshold_factor=recluster_distance_threshold_factor, use=recluster_use)
 
         return ellipsoid
@@ -307,7 +310,9 @@ class Molecule3D:
     
     def get_heavy_atom_coords(self):
         return np.array([atom.get_position() for atom in self.get_heavy_atoms()])
-    
+
+    def get_cluster_collection(self):
+        return self._cluster_collection
 
     ###
     
@@ -494,7 +499,7 @@ class Molecule3D:
         plt.title(f"Molecule colored by persistence ({mode})")
 
         try:
-            from aux_plotting import set_axes_equal
+            from mol3D_io import set_axes_equal
             set_axes_equal(ax)
         except Exception:
             pass

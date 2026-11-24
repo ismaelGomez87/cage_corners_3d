@@ -1,3 +1,11 @@
-data
-results
-__pycache__
+__pycache__/
+data/
+results/
+old/
+commands/
+scripts/
+
+database*
+*.log
+*.csv
+

@@ -30,7 +30,6 @@ class MoleculeDescriptors:
     @_require_external_atoms
     def molecular_elongation_flat(self, ellipsoid):
         r = sorted(ellipsoid.radii)
-        print(r)
         return round(r[-1] / r[1], 2) if r[0] > 0 else None
 
     @_require_external_atoms
@@ -108,3 +107,41 @@ class MoleculeDescriptors:
         if ext is None or intn is None or intn == 0:
             return None
         return round(ext / intn, 2)
+
+    @_require_external_atoms
+    def corner_atom_count_variance(self):
+        """
+        Variance of the atom counts across all identified corners.
+        Returns 0.0 if there are fewer than 2 corners (no variance defined).
+        Uses population variance (ddof=0) since we're describing the observed
+        corner set as-is, not sampling from a larger population.
+        """
+        clusters = self.molecule.get_cluster_collection()
+        if clusters is None:
+            return 0.0
+        corners = clusters.get_clusters()
+        if len(corners) < 2:
+            return 0.0
+        counts = np.array([c.n_atoms for c in corners], dtype=float)
+        return round(float(np.var(counts, ddof=0)), 2)
+
+
+    @_require_external_atoms
+    def corner_mass_variance(self):
+        """
+        Variance of the total atomic mass across all identified corners,
+        rounded to 2 decimal places. Returns 0.0 if there are fewer than
+        2 corners. Mass per corner is summed from atomic numbers using the
+        RDKit periodic table.
+        """
+        clusters = self.molecule.get_cluster_collection()
+        if clusters is None:
+            return 0.0
+        corners = clusters.get_clusters()
+        if len(corners) < 2:
+            return 0.0
+        masses = [
+            sum(self.ptable.GetAtomicWeight(a.get_atomic_number()) for a in c.atoms)
+            for c in corners
+        ]
+        return round(float(np.var(masses, ddof=0)), 2)

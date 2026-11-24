@@ -710,7 +710,7 @@ class Ellipsoid:
         plt.title("Atoms and Fitted Ellipsoid")
 
         try:
-            from aux_plotting import set_axes_equal
+            from mol3D_io import set_axes_equal
             set_axes_equal(ax)
         except Exception:
             pass
