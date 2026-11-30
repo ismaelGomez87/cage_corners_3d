@@ -25,7 +25,7 @@ internal/external protrusion distances).
 ```bash
 git clone https://github.com/ismaelGomez87/cage_corners_3d.git
 cd cage_corners_3d
-pip install -r requirements.txt   # or your pinned environment file
+pip install -r requirements.txt 
 ```
 
 Key dependencies: NumPy, SciPy, scikit-learn, pandas, RDKit, Open Babel,
